@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sổ Bán Hàng</title>
+<meta name="claude:search" content="Ứng dụng bán hàng (POS) cho điện thoại và máy tính bảng. Tạo hoá đơn, quản lý tồn kho và xem doanh thu, lợi nhuận.">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#16302b;--mute:#5d706c;--line:#d3ddda;--acc:#0b7a62;--on:#fff;--warn:#b3401b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c19;--card:#182a26;--ink:#e4efec;--mute:#93aba5;--line:#2c433d;--acc:#4cc9a8;--on:#06231c;--warn:#ff946c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c19;--card:#182a26;--ink:#e4efec;--mute:#93aba5;--line:#2c433d;--acc:#4cc9a8;--on:#06231c;--warn:#ff946c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:12px 12px 90px}
+h1{font-size:22px;margin:4px 0 12px}
+input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:8px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px}
+button.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+small{color:var(--mute);display:block}.low{color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;padding:16px}nav .on{color:var(--acc);font-weight:700;box-shadow:inset 0 3px var(--acc)}
+dialog{width:min(340px,94vw);border:0;border-radius:10px;background:var(--card);color:var(--ink);font-family:ui-monospace,monospace;font-size:14px}
+.big{font-size:30px;font-weight:700}
+.in{display:block;text-align:center;background:var(--acc);color:var(--on);border-radius:8px;padding:12px;margin-bottom:8px;text-decoration:none;font-weight:700}
+@media print{nav,main,.noprint{display:none!important}dialog{position:static;width:72mm;color:#000;background:#fff}}
+</style></head><body>
+<main id="m"></main>
+<nav id="n"></nav>
+<dialog id="d"></dialog>
+<script>
+const L=['Bánh tráng','Nước uống'];
+const mau=(id,ten,loai,gia,von,ton=null)=>({id,ten,loai,gia,von,ton});
+let S={sp:[mau(1,'Bánh tráng trộn',L[0],20000,11000),mau(2,'Bánh tráng cuốn',L[0],20000,11000),mau(3,'Bánh tráng nướng',L[0],18000,9000),mau(4,'Trà tắc',L[1],12000,5000),mau(5,'Trà sữa',L[1],20000,10000),mau(6,'Nước ngọt lon',L[1],15000,9000,24),mau(7,'Nước suối',L[1],8000,4000,24)],hd:[]};
+try{S=JSON.parse(localStorage.getItem('pos-bt'))||S}catch(e){}
+let tab='Bán',gio={},tim='',chu=!S.pin;
+const luu=()=>{try{localStorage.setItem('pos-bt',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const tien=n=>n.toLocaleString('vi-VN')+'đ';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tong=()=>Object.entries(gio).reduce((t,[id,q])=>t+S.sp.find(p=>p.id==id).gia*q,0);
+function ds(){
+ const loc=S.sp.filter(p=>p.ten.toLowerCase().includes(tim.toLowerCase()));
+ $('ds').innerHTML=L.map(l=>{const a=loc.filter(p=>p.loai==l);return a.length?`<h3>${l}</h3>`+a.map(p=>{
+  const q=gio[p.id]||0;
+  return `<div class="row"><div>${esc(p.ten)}<small class="${sapHet(p)?'low':''}">${tien(p.gia)}${p.ton==null?'':', còn '+p.ton}</small></div><div>${q?`<button onclick="them(${p.id},-1)" aria-label="Bớt">−</button> <b>${q}</b> `:''}<button onclick="them(${p.id},1)" aria-label="Thêm">+</button></div></div>`}).join(''):''}).join('')||'<p>Không tìm thấy. Thêm hàng ở mục Kho.</p>';
+}
+function them(id,k){const q=(gio[id]||0)+k;const m=S.sp.find(p=>p.id==id).ton;if(m!=null&&q>m)return;if(q>0)gio[id]=q;else delete gio[id];ve()}
+function ve(){
+ if(!chu)tab='Bán';
+ $('n').innerHTML=(chu?['Bán','Kho','Doanh thu']:['Bán']).map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';ve()">${t}</button>`).join('');
+ let h;
+ if(tab=='Bán'){
+  h=`<h1>Bán hàng</h1><input placeholder="Tìm sản phẩm" value="${esc(tim)}" oninput="tim=this.value;ds()"><div id="ds"></div>
+  <p class="big">${tien(tong())}</p><input id="kd" type="number" inputmode="numeric" placeholder="Tiền khách đưa (bỏ trống nếu đủ)"><button class="p" style="width:100%" onclick="thu()">Thanh toán</button>${S.hd.length?`<p><button onclick="xem(${S.hd.length})">Xem phiếu gần nhất</button></p>`:''}`;
+ }else if(tab=='Kho'){
+  h=`<h1>Tồn kho</h1>${S.sp.map(p=>`<div class="row"><div>${esc(p.ten)}<small class="${sapHet(p)?'low':''}">${p.ton==null?'Làm tại chỗ':'Tồn '+p.ton+(sapHet(p)?', sắp hết':'')}, giá ${tien(p.gia)}</small></div><div><button onclick="suaGia(${p.id})">Sửa / xoá</button>${p.ton==null?'':` <input id="n${p.id}" type="number" min="1" placeholder="SL" style="width:64px;margin:0"> <button onclick="nhap(${p.id})">Nhập</button>`}</div></div>`).join('')}
+  <h1>Thêm sản phẩm</h1><input id="a" placeholder="Tên"><select id="l" style="width:100%;padding:11px;margin-bottom:8px;font:inherit">${L.map(l=>`<option>${l}</option>`).join('')}</select><input id="b" type="number" placeholder="Giá bán"><input id="c" type="number" placeholder="Giá vốn"><input id="e" type="number" placeholder="Số lượng (bỏ trống nếu làm tại chỗ)"><button class="p" onclick="moi()">Lưu sản phẩm</button><p id="err" class="low"></p>`;
+ }else{
+  const nay=new Date().toDateString(),th=nay.slice(4,7)+nay.slice(-4);
+  const cong=f=>{const a=S.hd.filter(x=>!x.huy&&f(x));return [a.reduce((t,x)=>t+x.tong,0),a.reduce((t,x)=>t+x.lai,0),a.length]};
+  const khoi=(ten,[t,l,c])=>`<p>${ten}<span class="big" style="display:block">${tien(t)}</span><small>Lãi gộp ${tien(l)}, ${c} hoá đơn</small></p>`;
+  h=`<h1>Doanh thu</h1><button onclick="saoLuu()">Sao lưu / khôi phục</button>${khoi('Hôm nay',cong(x=>new Date(x.luc).toDateString()==nay))}${khoi('Tháng này',cong(x=>{const d=new Date(x.luc).toDateString();return d.slice(4,7)+d.slice(-4)==th}))}
+  ${S.hd.slice().reverse().slice(0,50).map(x=>`<div class="row"><div>Hoá đơn ${x.so}<small>${new Date(x.luc).toLocaleString('vi-VN')}</small></div><button onclick="xem(${x.so})">${tien(x.tong)}${x.huy?' (đã huỷ)':''}</button></div>`).join('')||'<p>Chưa có hoá đơn. Bán đơn đầu tiên ở mục Bán.</p>'}`;
+ }
+ $('m').innerHTML=h;if(tab=='Bán')ds();
+ $('n').insertAdjacentHTML('beforeend',`<button onclick="khoa()">${!S.pin?'Đặt PIN':chu?'Khoá':'Chủ quán'}</button>`);
+}
+function thu(){
+ const t=tong(),v=$('kd').value,dua=v?+v:t;
+ if(!t||dua<t){$('d').innerHTML=`<p>${t?'Tiền khách đưa còn thiếu '+tien(t-dua):'Chưa chọn sản phẩm nào.'}</p><button onclick="$('d').close()">Đóng</button>`;$('d').showModal();return}
+ let lai=0;
+ const hang=Object.entries(gio).map(([id,q])=>{const p=S.sp.find(x=>x.id==id);if(p.ton!=null)p.ton-=q;lai+=(p.gia-p.von)*q;return{id,ten:p.ten,gia:p.gia,q}});
+ const so=S.hd.length+1;S.hd.push({so,luc:Date.now(),hang,tong:t,dua,lai});
+ gio={};tim='';luu();ve();xem(so);
+}
+function xem(so){
+ const x=S.hd[so-1];
+ $('d').innerHTML=`<center><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}</center><hr>${x.hang.map(i=>`<div>${esc(i.ten)}</div><div class="row"><span>${i.q} × ${tien(i.gia)}</span><span>${tien(i.q*i.gia)}</span></div>`).join('')}
+ <div class="row"><b>Tổng</b><b>${tien(x.tong)}</b></div><div class="row"><span>Khách đưa</span><span>${tien(x.dua)}</span></div><div class="row"><span>Tiền thừa</span><span>${tien(x.dua-x.tong)}</span></div><p style="text-align:center">Cảm ơn quý khách!</p>${x.huy?'':`<p class="noprint"><a class="in" href="${inUrl(x,'3')}" target="_top">In bill 80mm</a> <a class="in" href="${inUrl(x,'2')}" target="_top">In bill 58mm</a></p>`}<button class="p noprint" onclick="$('d').close()">Đóng</button> ${x.huy?'<b>Đã huỷ</b>':!chu?'':`<button class="noprint low" onclick="if(this.dataset.ok)huy(${x.so});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ hoá đơn</button>`}`;
+ $('d').showModal();
+}
+function nhap(id){const q=Math.floor(+$('n'+id).value);if(q>0){S.sp.find(p=>p.id==id).ton+=q;luu();ve()}}
+function moi(){
+ const ten=$('a').value.trim(),gia=+$('b').value,von=+$('c').value,ton=$('e').value===''?null:Math.floor(+$('e').value);
+ if(!ten||gia<=0||von<0||ton<0){$('err').textContent='Nhập tên và giá bán lớn hơn 0; không dùng số âm.';return}
+ S.sp.push({id:Date.now(),ten,loai:$('l').value,gia,von,ton});luu();ve();
+}
+function sapHet(p){return p.ton!=null&&p.ton<=5}
+function suaGia(id){const p=S.sp.find(x=>x.id==id);$('d').innerHTML=`<p>${esc(p.ten)}</p><label>Giá bán<input id="g" type="number" value="${p.gia}"></label><label>Giá vốn<input id="v" type="number" value="${p.von}"></label><button class="p" onclick="luuGia(${id})">Lưu giá</button> <button onclick="$('d').close()">Đóng</button><p><button class="low" onclick="if(this.dataset.ok)xoa(${id});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để xoá'}">Xoá món</button></p>`;$('d').showModal()}
+function luuGia(id){const g=+$('g').value,v=+$('v').value;if(g>0&&v>=0){const p=S.sp.find(x=>x.id==id);p.gia=g;p.von=v;delete gio[id];luu();$('d').close();ve()}}
+function xoa(id){S.sp=S.sp.filter(x=>x.id!=id);delete gio[id];luu();$('d').close();ve()}
+function huy(so){const x=S.hd[so-1];x.huy=1;x.hang.forEach(i=>{const p=S.sp.find(s=>s.id==i.id);if(p&&p.ton!=null)p.ton+=i.q});luu();$('d').close();ve()}
+function saoLuu(){$('d').innerHTML=`<p>Sao lưu: chép hết chữ trong ô, dán vào Ghi chú hoặc Zalo.</p><textarea id="bk" rows="6" style="width:100%" onfocus="this.select()">${esc(JSON.stringify(S))}</textarea><p>Khôi phục: dán bản đã lưu vào ô rồi bấm nút dưới. Dữ liệu hiện tại sẽ bị thay.</p><button onclick="khoiPhuc()">Khôi phục</button> <button onclick="$('d').close()">Đóng</button><p id="bl" class="low"></p>`;$('d').showModal()}
+function khoiPhuc(){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.sp)||!Array.isArray(d.hd))throw 0;S=d;gio={};luu();$('d').close();ve()}catch(e){$('bl').textContent='Bản sao lưu không đúng hoặc bị thiếu chữ.'}}
+function khoa(){if(S.pin&&chu){chu=false;ve();return}$('d').innerHTML=`<p>${S.pin?'Nhập PIN chủ quán':'Đặt PIN mới, 4 đến 6 số'}</p><input id="pi" type="password" inputmode="numeric"><button class="p" onclick="moPin()">Xác nhận</button> <button onclick="$('d').close()">Đóng</button><p id="pe" class="low"></p>`;$('d').showModal()}
+function moPin(){const v=$('pi').value;if(!S.pin){if(!/^\d{4,6}$/.test(v)){$('pe').textContent='PIN phải gồm 4 đến 6 số.';return}S.pin=v;luu();chu=false}else if(v===S.pin)chu=true;else{$('pe').textContent='Sai PIN.';return}$('d').close();ve()}
+function inUrl(x,co){const d=(a,b)=>`<tr><td>${a}</td><td align="right">${b}</td></tr>`;
+ const h=`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;font:24px sans-serif"><center><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}</center><hr><table width="100%" style="font-size:24px">${x.hang.map(i=>d(`${i.q} × ${esc(i.ten)}`,tien(i.q*i.gia))).join('')}${d('<b>Tổng</b>','<b>'+tien(x.tong)+'</b>')}${d('Khách đưa',tien(x.dua))}${d('Tiền thừa',tien(x.dua-x.tong))}</table><p align="center">Cảm ơn quý khách!</p></body></html>`;
+ return 'starpassprnt://v1/print/nopreview?size='+co+'&back='+encodeURIComponent(location.href.split('?')[0])+'&html='+encodeURIComponent(h)}
+ve();
+</script></body></html>
