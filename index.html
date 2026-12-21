@@ -74,7 +74,7 @@ function thu(){
 function xem(so){
  const x=S.hd[so-1];
  $('d').innerHTML=`<center><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}</center><hr>${x.hang.map(i=>`<div>${esc(i.ten)}</div><div class="row"><span>${i.q} × ${tien(i.gia)}</span><span>${tien(i.q*i.gia)}</span></div>`).join('')}
- <div class="row"><b>Tổng</b><b>${tien(x.tong)}</b></div><div class="row"><span>Khách đưa</span><span>${tien(x.dua)}</span></div><div class="row"><span>Tiền thừa</span><span>${tien(x.dua-x.tong)}</span></div><p style="text-align:center">Cảm ơn quý khách!</p>${x.huy?'':`<p class="noprint"><a class="in" href="${inUrl(x,'3')}" target="_top">In bill 80mm</a> <a class="in" href="${inUrl(x,'2')}" target="_top">In bill 58mm</a></p>`}<button class="p noprint" onclick="$('d').close()">Đóng</button> ${x.huy?'<b>Đã huỷ</b>':!chu?'':`<button class="noprint low" onclick="if(this.dataset.ok)huy(${x.so});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ hoá đơn</button>`}`;
+ <div class="row"><b>Tổng</b><b>${tien(x.tong)}</b></div><div class="row"><span>Khách đưa</span><span>${tien(x.dua)}</span></div><div class="row"><span>Tiền thừa</span><span>${tien(x.dua-x.tong)}</span></div><p style="text-align:center">Cảm ơn quý khách!</p>${x.huy?'':`<p class="noprint"><a class="in" href="${inUrl(x,'3')}">In bill 80mm</a> <a class="in" href="${inUrl(x,'2')}">In bill 58mm</a> <a class="in" href="${passUrl('<html><body><h1>TEST</h1></body></html>','3')}">In thử chữ TEST</a></p>`}<button class="p noprint" onclick="$('d').close()">Đóng</button> ${x.huy?'<b>Đã huỷ</b>':!chu?'':`<button class="noprint low" onclick="if(this.dataset.ok)huy(${x.so});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ hoá đơn</button>`}`;
  $('d').showModal();
 }
 function nhap(id){const q=Math.floor(+$('n'+id).value);if(q>0){S.sp.find(p=>p.id==id).ton+=q;luu();ve()}}
@@ -94,6 +94,7 @@ function khoa(){if(S.pin&&chu){chu=false;ve();return}$('d').innerHTML=`<p>${S.pi
 function moPin(){const v=$('pi').value;if(!S.pin){if(!/^\d{4,6}$/.test(v)){$('pe').textContent='PIN phải gồm 4 đến 6 số.';return}S.pin=v;luu();chu=false}else if(v===S.pin)chu=true;else{$('pe').textContent='Sai PIN.';return}$('d').close();ve()}
 function inUrl(x,co){const d=(a,b)=>`<tr><td>${a}</td><td align="right">${b}</td></tr>`;
  const h=`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;font:24px sans-serif"><center><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}</center><hr><table width="100%" style="font-size:24px">${x.hang.map(i=>d(`${i.q} × ${esc(i.ten)}`,tien(i.q*i.gia))).join('')}${d('<b>Tổng</b>','<b>'+tien(x.tong)+'</b>')}${d('Khách đưa',tien(x.dua))}${d('Tiền thừa',tien(x.dua-x.tong))}</table><p align="center">Cảm ơn quý khách!</p></body></html>`;
- return 'starpassprnt://v1/print/nopreview?size='+co+'&back='+encodeURIComponent(location.href.split('?')[0])+'&html='+encodeURIComponent(h)}
+ return passUrl(h,co)}
+function passUrl(h,co){return 'starpassprnt://v1/print/nopreview?html='+encodeURIComponent(h).replace(/'/g,'%27')+'&size='+co+'&back='+encodeURIComponent(location.href.split(/[?#]/)[0])}
 ve();
 </script></body></html>
