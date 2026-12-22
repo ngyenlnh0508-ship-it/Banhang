@@ -92,10 +92,12 @@ function saoLuu(){$('d').innerHTML=`<p>Sao lưu: chép hết chữ trong ô, dá
 function khoiPhuc(){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.sp)||!Array.isArray(d.hd))throw 0;S=d;gio={};luu();$('d').close();ve()}catch(e){$('bl').textContent='Bản sao lưu không đúng hoặc bị thiếu chữ.'}}
 function khoa(){if(S.pin&&chu){chu=false;ve();return}$('d').innerHTML=`<p>${S.pin?'Nhập PIN chủ quán':'Đặt PIN mới, 4 đến 6 số'}</p><input id="pi" type="password" inputmode="numeric"><button class="p" onclick="moPin()">Xác nhận</button> <button onclick="$('d').close()">Đóng</button><p id="pe" class="low"></p>`;$('d').showModal()}
 function moPin(){const v=$('pi').value;if(!S.pin){if(!/^\d{4,6}$/.test(v)){$('pe').textContent='PIN phải gồm 4 đến 6 số.';return}S.pin=v;luu();chu=false}else if(v===S.pin)chu=true;else{$('pe').textContent='Sai PIN.';return}$('d').close();ve()}
-function inUrl(x,co){const d=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
- const sach=t=>String(t).replace(/&/g,' và ').replace(/[<>"'=#%]/g,' ');
- const h=`\uFEFF<html><head><style>body{margin:0;font:24px sans-serif;text-align:center}table{width:100%;font-size:24px;text-align:left}td+td{text-align:right}</style></head><body><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}<hr><table>${x.hang.map(i=>d(i.q+' × '+sach(i.ten),tien(i.q*i.gia))).join('')}${d('<b>Tổng</b>','<b>'+tien(x.tong)+'</b>')}${d('Khách đưa',tien(x.dua))}${d('Tiền thừa',tien(x.dua-x.tong))}</table><p>Cảm ơn quý khách!</p></body></html>`;
- return passUrl(h,co)}
+function inUrl(x,co){const sach=t=>String(t).replace(/[&<>"'=#%;:{}?]/g,' ');
+ const g=new Date(x.luc),hai=n=>String(n).padStart(2,'0');
+ const dong=['QUÁN BÁNH TRÁNG','Phiếu bán hàng số '+x.so,hai(g.getHours())+'g'+hai(g.getMinutes())+' ngày '+g.getDate()+'/'+(g.getMonth()+1)+'/'+g.getFullYear(),'----------------'];
+ x.hang.forEach(i=>dong.push(sach(i.ten),i.q+' x '+tien(i.gia)+' - '+tien(i.q*i.gia)));
+ dong.push('----------------','TỔNG '+tien(x.tong),'Khách đưa '+tien(x.dua),'Tiền thừa '+tien(x.dua-x.tong),'Cảm ơn quý khách!');
+ return passUrl('\uFEFF<html><body><h2>'+dong.join('<br>')+'</h2></body></html>',co)}
 function passUrl(h,co){return 'starpassprnt://v1/print/nopreview?html='+encodeURIComponent(h).replace(/'/g,'%27')+'&size='+co+'&back='+encodeURIComponent(location.href.split(/[?#]/)[0])}
 ve();
 </script></body></html>
