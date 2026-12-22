@@ -22,6 +22,7 @@ dialog{width:min(340px,94vw);border:0;border-radius:10px;background:var(--card);
 .in{display:block;text-align:center;background:var(--acc);color:var(--on);border-radius:8px;padding:12px;margin-bottom:8px;text-decoration:none;font-weight:700}
 @media print{nav,main,.noprint{display:none!important}dialog{position:static;width:72mm;color:#000;background:#fff}}
 </style></head><body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <main id="m"></main>
 <nav id="n"></nav>
 <dialog id="d"></dialog>
@@ -30,7 +31,7 @@ const L=['Bánh tráng','Nước uống'];
 const mau=(id,ten,loai,gia,von,ton=null)=>({id,ten,loai,gia,von,ton});
 let S={sp:[mau(1,'Bánh tráng trộn',L[0],20000,11000),mau(2,'Bánh tráng cuốn',L[0],20000,11000),mau(3,'Bánh tráng nướng',L[0],18000,9000),mau(4,'Trà tắc',L[1],12000,5000),mau(5,'Trà sữa',L[1],20000,10000),mau(6,'Nước ngọt lon',L[1],15000,9000,24),mau(7,'Nước suối',L[1],8000,4000,24)],hd:[]};
 try{S=JSON.parse(localStorage.getItem('pos-bt'))||S}catch(e){}
-let tab='Bán',gio={},tim='',chu=!S.pin;
+let tab='Bán',gio={},tim='',chu=!S.pin,dang=0;
 const luu=()=>{try{localStorage.setItem('pos-bt',JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const tien=n=>n.toLocaleString('vi-VN')+'đ';
@@ -49,7 +50,8 @@ function ve(){
  let h;
  if(tab=='Bán'){
   h=`<h1>Bán hàng</h1><input placeholder="Tìm sản phẩm" value="${esc(tim)}" oninput="tim=this.value;ds()"><div id="ds"></div>
-  <p class="big">${tien(tong())}</p><input id="kd" type="number" inputmode="numeric" placeholder="Tiền khách đưa (bỏ trống nếu đủ)"><button class="p" style="width:100%" onclick="thu()">Thanh toán</button>${S.hd.length?`<p><button onclick="xem(${S.hd.length})">Xem phiếu gần nhất</button></p>`:''}`;
+  <p class="big">${tien(tong())}</p><button class="p" style="width:100%" onclick="luuDon()">${dang?'Lưu đơn đã sửa':'Lưu đơn'}</button>
+  <h3>Chờ thanh toán</h3>${(S.cho||[]).map(o=>`<div class="row"><div>Đơn ${o.ma}<small>${o.hang.map(i=>i.q+' '+esc(i.ten)).join(', ')}</small></div><button onclick="moDon(${o.ma})">${tien(o.tong)}</button></div>`).join('')||'<small>Chưa có đơn chờ.</small>'}${S.hd.length?`<p><button onclick="xem(${S.hd.length})">Xem hoá đơn gần nhất</button></p>`:''}`;
  }else if(tab=='Kho'){
   h=`<h1>Tồn kho</h1>${S.sp.map(p=>`<div class="row"><div>${esc(p.ten)}<small class="${sapHet(p)?'low':''}">${p.ton==null?'Làm tại chỗ':'Tồn '+p.ton+(sapHet(p)?', sắp hết':'')}, giá ${tien(p.gia)}</small></div><div><button onclick="suaGia(${p.id})">Sửa / xoá</button>${p.ton==null?'':` <input id="n${p.id}" type="number" min="1" placeholder="SL" style="width:64px;margin:0"> <button onclick="nhap(${p.id})">Nhập</button>`}</div></div>`).join('')}
   <h1>Thêm sản phẩm</h1><input id="a" placeholder="Tên"><select id="l" style="width:100%;padding:11px;margin-bottom:8px;font:inherit">${L.map(l=>`<option>${l}</option>`).join('')}</select><input id="b" type="number" placeholder="Giá bán"><input id="c" type="number" placeholder="Giá vốn"><input id="e" type="number" placeholder="Số lượng (bỏ trống nếu làm tại chỗ)"><button class="p" onclick="moi()">Lưu sản phẩm</button><p id="err" class="low"></p>`;
@@ -57,24 +59,54 @@ function ve(){
   const nay=new Date().toDateString(),th=nay.slice(4,7)+nay.slice(-4);
   const cong=f=>{const a=S.hd.filter(x=>!x.huy&&f(x));return [a.reduce((t,x)=>t+x.tong,0),a.reduce((t,x)=>t+x.lai,0),a.length]};
   const khoi=(ten,[t,l,c])=>`<p>${ten}<span class="big" style="display:block">${tien(t)}</span><small>Lãi gộp ${tien(l)}, ${c} hoá đơn</small></p>`;
-  h=`<h1>Doanh thu</h1><button onclick="saoLuu()">Sao lưu / khôi phục</button>${khoi('Hôm nay',cong(x=>new Date(x.luc).toDateString()==nay))}${khoi('Tháng này',cong(x=>{const d=new Date(x.luc).toDateString();return d.slice(4,7)+d.slice(-4)==th}))}
+  h=`<h1>Doanh thu</h1>${(S.bo||[]).length?`<details><summary>Đơn chờ đã huỷ (${S.bo.length})</summary>${S.bo.slice().reverse().slice(0,30).map(o=>`<small>${new Date(o.huyLuc).toLocaleString('vi-VN')}: ${o.hang.map(i=>i.q+' '+esc(i.ten)).join(', ')}, ${tien(o.tong)}</small>`).join('')}</details>`:''}<button onclick="caiQR()">Mã QR</button> <button class="p" onclick="guiLuu()">Gửi sao lưu</button> <button onclick="saoLuu()">Sao lưu / khôi phục</button>${khoi('Hôm nay',cong(x=>new Date(x.luc).toDateString()==nay))}${khoi('Tháng này',cong(x=>{const d=new Date(x.luc).toDateString();return d.slice(4,7)+d.slice(-4)==th}))}
   ${S.hd.slice().reverse().slice(0,50).map(x=>`<div class="row"><div>Hoá đơn ${x.so}<small>${new Date(x.luc).toLocaleString('vi-VN')}</small></div><button onclick="xem(${x.so})">${tien(x.tong)}${x.huy?' (đã huỷ)':''}</button></div>`).join('')||'<p>Chưa có hoá đơn. Bán đơn đầu tiên ở mục Bán.</p>'}`;
  }
  $('m').innerHTML=h;if(tab=='Bán')ds();
  $('n').insertAdjacentHTML('beforeend',`<button onclick="khoa()">${!S.pin?'Đặt PIN':chu?'Khoá':'Chủ quán'}</button>`);
 }
-function thu(){
- const t=tong(),v=$('kd').value,dua=v?+v:t;
- if(!t||dua<t){$('d').innerHTML=`<p>${t?'Tiền khách đưa còn thiếu '+tien(t-dua):'Chưa chọn sản phẩm nào.'}</p><button onclick="$('d').close()">Đóng</button>`;$('d').showModal();return}
+function luuDon(){
+ const hang=Object.entries(gio).map(([id,q])=>{const p=S.sp.find(x=>x.id==id);return{id,ten:p.ten,gia:p.gia,q}});
+ if(!hang.length)return bao('Chưa chọn món nào.');
+ S.cho=S.cho||[];let o=S.cho.find(x=>x.ma==dang);
+ if(!o){S.ma=(S.ma||0)+1;o={ma:S.ma,luc:Date.now()};S.cho.push(o)}
+ o.hang=hang;o.tong=tong();gio={};dang=0;tim='';luu();ve();moDon(o.ma);
+}
+function bao(t){$('d').innerHTML=`<p>${t}</p><button onclick="$('d').close()">Đóng</button>`;$('d').showModal()}
+function moDon(ma){
+ const o=S.cho.find(x=>x.ma==ma),x={tam:1,so:o.ma,luc:o.luc,hang:o.hang,tong:o.tong};
+ $('d').close();
+ $('d').innerHTML=`<b>Đơn ${o.ma}, chưa thanh toán</b>${o.hang.map(i=>`<div class="row"><span>${i.q} × ${esc(i.ten)}</span><span>${tien(i.q*i.gia)}</span></div>`).join('')}<p class="big">${tien(o.tong)}</p>${qrHop()}
+ <a class="in" href="${inUrl(x,'3')}">In phiếu tạm 80mm</a><a class="in" href="${inUrl(x,'2')}">In phiếu tạm 58mm</a>
+ <p><button onclick="suaDon(${ma})">Sửa món</button> <button class="low" onclick="if(this.dataset.ok)boDon(${ma});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ đơn</button></p>
+ <input id="kd" type="number" inputmode="numeric" placeholder="Khách đưa (bỏ trống nếu đủ)"><button class="p" onclick="thu(${ma})">Thanh toán</button> <button onclick="$('d').close()">Đóng</button><p id="te" class="low"></p>`;
+ $('d').showModal();
+}
+function suaDon(ma){
+ const o=S.cho.find(x=>x.ma==ma);gio={};
+ o.hang.forEach(i=>{if(S.sp.some(p=>p.id==i.id))gio[i.id]=(gio[i.id]||0)+i.q});
+ dang=ma;tim='';tab='Bán';$('d').close();ve();
+}
+function boDon(ma){const o=S.cho.find(x=>x.ma==ma);S.bo=S.bo||[];S.bo.push({...o,huyLuc:Date.now()});S.cho=S.cho.filter(x=>x!==o);if(dang==ma){dang=0;gio={}}luu();$('d').close();ve()}
+function thu(ma){
+ const o=S.cho.find(x=>x.ma==ma),v=$('kd').value,dua=v?+v:o.tong;
+ if(dua<o.tong){$('te').textContent='Còn thiếu '+tien(o.tong-dua);return}
+ const thieu=o.hang.find(i=>{const p=S.sp.find(x=>x.id==i.id);return p&&p.ton!=null&&p.ton<i.q});
+ if(thieu){$('te').textContent='Không đủ tồn kho: '+thieu.ten;return}
  let lai=0;
- const hang=Object.entries(gio).map(([id,q])=>{const p=S.sp.find(x=>x.id==id);if(p.ton!=null)p.ton-=q;lai+=(p.gia-p.von)*q;return{id,ten:p.ten,gia:p.gia,q}});
- const so=S.hd.length+1;S.hd.push({so,luc:Date.now(),hang,tong:t,dua,lai});
- gio={};tim='';luu();ve();xem(so);
+ o.hang.forEach(i=>{const p=S.sp.find(x=>x.id==i.id);if(p){if(p.ton!=null)p.ton-=i.q;lai+=(i.gia-p.von)*i.q}});
+ const so=S.hd.length+1;S.hd.push({so,luc:Date.now(),hang:o.hang,tong:o.tong,dua,lai});
+ S.cho=S.cho.filter(x=>x!==o);if(dang==ma){dang=0;gio={}}
+ luu();$('d').close();ve();xem(so);
+}
+function suaHD(so){
+ const x=S.hd[so-1];huy(so);S.ma=(S.ma||0)+1;
+ S.cho=S.cho||[];S.cho.push({ma:S.ma,luc:Date.now(),hang:x.hang,tong:x.tong});luu();suaDon(S.ma);
 }
 function xem(so){
  const x=S.hd[so-1];
  $('d').innerHTML=`<center><b>QUÁN BÁNH TRÁNG</b><br>Phiếu bán hàng số ${x.so}<br>${new Date(x.luc).toLocaleString('vi-VN')}</center><hr>${x.hang.map(i=>`<div>${esc(i.ten)}</div><div class="row"><span>${i.q} × ${tien(i.gia)}</span><span>${tien(i.q*i.gia)}</span></div>`).join('')}
- <div class="row"><b>Tổng</b><b>${tien(x.tong)}</b></div><div class="row"><span>Khách đưa</span><span>${tien(x.dua)}</span></div><div class="row"><span>Tiền thừa</span><span>${tien(x.dua-x.tong)}</span></div><p style="text-align:center">Cảm ơn quý khách!</p>${x.huy?'':`<p class="noprint"><a class="in" href="${inUrl(x,'3')}">In bill 80mm</a> <a class="in" href="${inUrl(x,'2')}">In bill 58mm</a> <a class="in" href="${passUrl('<html><body><h1>TEST</h1></body></html>','3')}">In thử chữ TEST</a> <a class="in" href="${passUrl('\uFEFF<html><body><h1>Bánh tráng 20.000đ</h1></body></html>','3')}">In thử tiếng Việt</a></p>`}<button class="p noprint" onclick="$('d').close()">Đóng</button> ${x.huy?'<b>Đã huỷ</b>':!chu?'':`<button class="noprint low" onclick="if(this.dataset.ok)huy(${x.so});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ hoá đơn</button>`}`;
+ <div class="row"><b>Tổng</b><b>${tien(x.tong)}</b></div><div class="row"><span>Khách đưa</span><span>${tien(x.dua)}</span></div><div class="row"><span>Tiền thừa</span><span>${tien(x.dua-x.tong)}</span></div>${qrHop()}<p style="text-align:center">Cảm ơn quý khách!</p>${x.huy?'':`<p class="noprint"><a class="in" href="${inUrl(x,'3')}">In bill 80mm</a> <a class="in" href="${inUrl(x,'2')}">In bill 58mm</a></p>`}<button class="p noprint" onclick="$('d').close()">Đóng</button> ${chu&&!x.huy?`<button class="noprint" onclick="suaHD(${x.so})">Sửa món</button> `:''}${x.huy?'<b>Đã huỷ</b>':!chu?'':`<button class="noprint low" onclick="if(this.dataset.ok)huy(${x.so});else{this.dataset.ok=1;this.textContent='Bấm lần nữa để huỷ'}">Huỷ hoá đơn</button>`}`;
  $('d').showModal();
 }
 function nhap(id){const q=Math.floor(+$('n'+id).value);if(q>0){S.sp.find(p=>p.id==id).ton+=q;luu();ve()}}
@@ -88,16 +120,26 @@ function suaGia(id){const p=S.sp.find(x=>x.id==id);$('d').innerHTML=`<p>${esc(p.
 function luuGia(id){const g=+$('g').value,v=+$('v').value;if(g>0&&v>=0){const p=S.sp.find(x=>x.id==id);p.gia=g;p.von=v;delete gio[id];luu();$('d').close();ve()}}
 function xoa(id){S.sp=S.sp.filter(x=>x.id!=id);delete gio[id];luu();$('d').close();ve()}
 function huy(so){const x=S.hd[so-1];x.huy=1;x.hang.forEach(i=>{const p=S.sp.find(s=>s.id==i.id);if(p&&p.ton!=null)p.ton+=i.q});luu();$('d').close();ve()}
-function saoLuu(){$('d').innerHTML=`<p>Sao lưu: chép hết chữ trong ô, dán vào Ghi chú hoặc Zalo.</p><textarea id="bk" rows="6" style="width:100%" onfocus="this.select()">${esc(JSON.stringify(S))}</textarea><p>Khôi phục: dán bản đã lưu vào ô rồi bấm nút dưới. Dữ liệu hiện tại sẽ bị thay.</p><button onclick="khoiPhuc()">Khôi phục</button> <button onclick="$('d').close()">Đóng</button><p id="bl" class="low"></p>`;$('d').showModal()}
+function saoLuu(){$('d').innerHTML=`<p>Sao lưu: chép hết chữ trong ô, dán vào Ghi chú hoặc Zalo.</p><textarea id="bk" rows="6" style="width:100%" onfocus="this.select()">${esc(JSON.stringify(S))}</textarea><p>Khôi phục: dán bản đã lưu vào ô rồi bấm nút dưới. Dữ liệu hiện tại sẽ bị thay.</p><button onclick="khoiPhuc()">Khôi phục</button> <p>Hoặc chọn file sao lưu rồi bấm Khôi phục:<input type="file" onchange="docFile(this)"></p> <button onclick="$('d').close()">Đóng</button><p id="bl" class="low"></p>`;$('d').showModal()}
 function khoiPhuc(){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.sp)||!Array.isArray(d.hd))throw 0;S=d;gio={};luu();$('d').close();ve()}catch(e){$('bl').textContent='Bản sao lưu không đúng hoặc bị thiếu chữ.'}}
 function khoa(){if(S.pin&&chu){chu=false;ve();return}$('d').innerHTML=`<p>${S.pin?'Nhập PIN chủ quán':'Đặt PIN mới, 4 đến 6 số'}</p><input id="pi" type="password" inputmode="numeric"><button class="p" onclick="moPin()">Xác nhận</button> <button onclick="$('d').close()">Đóng</button><p id="pe" class="low"></p>`;$('d').showModal()}
 function moPin(){const v=$('pi').value;if(!S.pin){if(!/^\d{4,6}$/.test(v)){$('pe').textContent='PIN phải gồm 4 đến 6 số.';return}S.pin=v;luu();chu=false}else if(v===S.pin)chu=true;else{$('pe').textContent='Sai PIN.';return}$('d').close();ve()}
 function inUrl(x,co){const sach=t=>String(t).replace(/[&<>"'=#%;:{}?]/g,' ');
  const g=new Date(x.luc),hai=n=>String(n).padStart(2,'0');
- const dong=['QUÁN BÁNH TRÁNG','Phiếu bán hàng số '+x.so,hai(g.getHours())+'g'+hai(g.getMinutes())+' ngày '+g.getDate()+'/'+(g.getMonth()+1)+'/'+g.getFullYear(),'----------------'];
+ const dong=['QUÁN BÁNH TRÁNG',(x.tam?'PHIẾU TẠM TÍNH đơn ':'Phiếu bán hàng số ')+x.so,hai(g.getHours())+'g'+hai(g.getMinutes())+' ngày '+g.getDate()+'/'+(g.getMonth()+1)+'/'+g.getFullYear(),'----------------'];
  x.hang.forEach(i=>dong.push(sach(i.ten),i.q+' x '+tien(i.gia)+' - '+tien(i.q*i.gia)));
- dong.push('----------------','TỔNG '+tien(x.tong),'Khách đưa '+tien(x.dua),'Tiền thừa '+tien(x.dua-x.tong),'Cảm ơn quý khách!');
- return passUrl('\uFEFF<html><body><h2>'+dong.join('<br>')+'</h2></body></html>',co)}
+ dong.push('----------------','TỔNG '+tien(x.tong));
+ if(x.tam)dong.push('Chưa thanh toán');else dong.push('Khách đưa '+tien(x.dua),'Tiền thừa '+tien(x.dua-x.tong),'Cảm ơn quý khách!');
+ const a=S.qr&&S.qr.giay?qrAnh():'';if(a&&S.qr.chu)dong.push(sach(S.qr.chu));
+ return passUrl('\uFEFF<html><body><h2>'+dong.join('<br>')+'</h2>'+(a?'<center><img src="'+a+'"></center>':'')+'</body></html>',co)}
 function passUrl(h,co){return 'starpassprnt://v1/print/nopreview?html='+encodeURIComponent(h).replace(/'/g,'%27')+'&size='+co+'&back='+encodeURIComponent(location.href.split(/[?#]/)[0])}
+async function guiLuu(){const g=new Date(),ten='saoluu-'+g.getDate()+'-'+(g.getMonth()+1)+'-'+g.getFullYear()+'.txt';
+ const f=new File([JSON.stringify(S)],ten,{type:'text/plain'});
+ try{if(!navigator.canShare||!navigator.canShare({files:[f]}))return saoLuu();await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')saoLuu()}}
+function docFile(o){const f=o.files[0];if(f)f.text().then(t=>{$('bk').value=t})}
+function qrAnh(){try{if(!S.qr||!S.qr.link)return'';const q=qrcode(0,'M');q.addData(S.qr.link);q.make();return q.createDataURL(4,16)}catch(e){return''}}
+function qrHop(){const a=qrAnh();return a?`<div style="text-align:center"><img src="${a}" alt="Mã QR" style="width:160px;image-rendering:pixelated"><br>${esc(S.qr.chu||'')}</div>`:''}
+function caiQR(){const c=S.qr||{};$('d').innerHTML=`<p>Link fanpage hoặc khuyến mãi</p><input id="ql" type="url" placeholder="https://..." value="${esc(c.link||'')}"><input id="qc" placeholder="Lời mời, ví dụ: Quét mã nhận ưu đãi" value="${esc(c.chu||'')}"><label><input id="qg" type="checkbox" style="width:auto" ${c.giay?'checked':''}> In QR ra giấy (thử nghiệm)</label><p><button class="p" onclick="luuQR()">Lưu</button> <button onclick="$('d').close()">Đóng</button></p><p id="qe" class="low"></p>`;$('d').showModal()}
+function luuQR(){const link=$('ql').value.trim();if(link&&!/^https?:\/\//i.test(link)){$('qe').textContent='Link phải bắt đầu bằng https://';return}S.qr={link,chu:$('qc').value.trim(),giay:$('qg').checked};luu();$('d').close();ve()}
 ve();
 </script></body></html>
